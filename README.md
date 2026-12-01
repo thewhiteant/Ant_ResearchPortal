@@ -1,52 +1,126 @@
+# Ant Research Portal
 
-# Ant_ResearchPortal
-
-Ant_ResearchPortal is a centralized platform designed to streamline document management and organization. This project is built to run on a XAMPP server, allowing users to efficiently store, categorize, and retrieve documents, along with an integrated to-do list feature for managing related tasks.
+Ant Research Portal is a personal, web-based research document management portal built with PHP, MySQL, CSS, and JavaScript. It provides a simple interface for uploading PDF papers, searching research documents, managing personal notes, and organizing work within a local XAMPP environment.
 
 ## Features
 
-- **Document Storage and Management**: 
-  - Upload, categorize, and access various types of documents through a user-friendly interface.
-  
-- **Organized Structure**: 
-  - Create folders and subfolders for better organization.
-  - Tagging system for quick retrieval of related documents.
+- User login with session-based authentication
+- Upload, edit, and delete PDF research papers
+- Search documents by title, description, or author
+- Add and delete personal notes
+- View and manage uploaded research files
+- Responsive interface with dark-mode support
+- Automatic redirection to the portal entry screen
 
-- **To-Do Notes**:
-  - Integrated to-do list to track tasks related to your documents.
-  - Set deadlines and reminders for important tasks.
+## Technology Stack
 
-- **Search Functionality**:
-  - Advanced search options to find documents by keywords, tags, or dates.
-  - Filter options for quick access to specific types of documents.
+- **Backend:** PHP
+- **Database:** MySQL / MariaDB
+- **Frontend:** HTML, CSS, JavaScript
+- **Local server:** XAMPP (Apache + MariaDB)
+- **Document format:** PDF
 
-- **User-Friendly Interface**: 
-  - Simple and clean design for an optimal user experience.
-  - Responsive layout for access on various devices.
+## Project Structure
+
+```text
+Ant_ResearchPortal/
+├── AI UPdated/       # Alternative interface styles and files
+├── Assets/           # Logos, icons, and document preview images
+├── Backend/          # Uploaded documents (created or used at runtime)
+├── Frontend/
+│   ├── css/          # Stylesheets
+│   ├── js/           # JavaScript behavior
+│   ├── Main.php      # Portal introduction screen
+│   ├── login.php     # Login page
+│   ├── home.php      # Main research dashboard
+│   ├── upload.php    # Upload and edit papers
+│   └── server.php    # Database connection
+├── databse.sql       # MySQL database schema
+├── helper.php        # Authentication request handler
+└── index.php         # Redirect to the portal entry screen
+```
+
+## Requirements
+
+- XAMPP or another Apache/PHP/MySQL environment
+- PHP 7.4 or newer
+- MySQL or MariaDB
+- A modern web browser
 
 ## Installation
 
-To set up Ant_ResearchPortal locally using XAMPP, follow these steps:
+1. Clone the repository:
 
-1. **Clone the repository**:
    ```bash
    git clone https://github.com/thewhiteant/Ant_ResearchPortal.git
    ```
 
-2. **Move the project folder** to the XAMPP `htdocs` directory:
-   - Navigate to your XAMPP installation folder (usually `C:\xampp\htdocs` on Windows).
-   - Copy or move the `Ant_ResearchPortal` folder into the `htdocs` directory.
+2. Move the project folder into XAMPP's `htdocs` directory:
 
-3. **Start XAMPP**:
-   - Open the XAMPP Control Panel and start the Apache server.
+   ```text
+   C:\xampp\htdocs\Ant_ResearchPortal
+   ```
 
-4. **Access the application**:
-   - Open a web browser and go to `http://localhost/Ant_ResearchPortal`.
+3. Start **Apache** and **MySQL** from the XAMPP Control Panel.
+
+4. Create a database named `rpdatabase`:
+
+   ```sql
+   CREATE DATABASE rpdatabase;
+   ```
+
+5. Import `databse.sql` using phpMyAdmin or the MySQL command line:
+
+   ```bash
+   mysql -u root rpdatabase < databse.sql
+   ```
+
+   The included SQL file creates the `auth`, `documets`, and `notes` tables.
+
+6. Confirm that `Frontend/server.php` matches your local database settings:
+
+   ```php
+   $servername = "localhost";
+   $username = "root";
+   $password = "";
+   $database = "rpdatabase";
+   ```
+
+7. Open the application in a browser:
+
+   ```text
+   http://localhost/Ant_ResearchPortal/
+   ```
 
 ## Usage
 
-1. **Create an account** or **log in** to access your document storage.
-2. **Upload your documents** and organize them into folders.
-3. Use the **to-do list feature** to manage tasks related to your documents.
-4. Utilize the **search functionality** to quickly find what you need.
+1. Open the login page through the portal entry screen.
+2. Sign in with a valid account from the `auth` table.
+3. Upload a PDF and add a title and description.
+4. Search the dashboard to find documents.
+5. Edit or delete papers that belong to the logged-in user.
+6. Use the notes panel to add or remove notes.
 
+> The repository includes a sample `AdminUser` account in `databse.sql`. Change or remove test credentials before exposing the application outside a local development environment.
+
+## Database Overview
+
+| Table | Purpose |
+|---|---|
+| `auth` | Stores users and account information |
+| `documets` | Stores research paper metadata |
+| `notes` | Stores notes associated with users |
+
+## Security Notes
+
+This project is intended as a learning/local personal portal. Before production use, the authentication and file-management implementation should be hardened by:
+
+- Replacing SHA-256-only password handling with PHP password hashing APIs
+- Restricting upload storage and validating file content
+- Using consistent prepared statements for all database operations
+- Adding CSRF protection and stronger session controls
+- Restricting access to all user-specific actions
+
+## Author
+
+Created by [thewhiteant](https://github.com/thewhiteant).

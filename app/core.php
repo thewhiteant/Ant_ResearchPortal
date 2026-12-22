@@ -145,6 +145,95 @@ function app_audit(PDO $pdo, ?int $actorId, string $action, ?string $targetType 
     ]);
 }
 
+function app_user_can_manage_rooms(array $user): bool
+{
+    return in_array((string)($user['platform_role'] ?? ''), ['super_admin', 'moderator'], true);
+}
+
+function app_create_room_for_users(
+    PDO $pdo,
+    array $admin,
+    string $name,
+    string $description,
+    string $interests,
+    int $ownerId,
+    array $memberIds
+): int {
+    if (!app_user_can_manage_rooms($admin)) {
+        throw new RuntimeException('Platform administration access is required.');
+    }
+    $name = trim($name);
+    if ($name === '' || app_length($name) > 120) {
+        throw new InvalidArgumentException('Enter a room name between 1 and 120 characters.');
+    }
+    if ($ownerId < 1) {
+        throw new InvalidArgumentException('Choose a verified ERP user as the room owner.');
+    }
+
+    $uniqueMembers = [];
+    foreach ($memberIds as $memberId) {
+        $validatedId = filter_var($memberId, FILTER_VALIDATE_INT);
+        if ($validatedId === false || $validatedId < 1) {
+            throw new InvalidArgumentException('Choose room members from the verified ERP account list.');
+        }
+        if ($validatedId !== $ownerId) $uniqueMembers[$validatedId] = $validatedId;
+    }
+    $memberIds = array_values($uniqueMembers);
+    $userIds = array_merge([$ownerId], $memberIds);
+    $placeholders = implode(',', array_fill(0, count($userIds), '?'));
+
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT id FROM users WHERE erp_verified = 1 AND is_suspended = 0 AND id IN ($placeholders)"
+        );
+        $stmt->execute($userIds);
+        $verifiedIds = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        if (count($verifiedIds) !== count($userIds)) {
+            throw new InvalidArgumentException('Choose only active, verified ERP accounts for the owner and members.');
+        }
+
+        $stmt = $pdo->prepare(
+            "INSERT INTO teams (name, description, research_interests, visibility, created_by)
+             VALUES (?, ?, ?, 'private', ?)"
+        );
+        $stmt->execute([
+            app_text(trim($name), 120),
+            app_text(trim($description), 2000),
+            app_text(trim($interests), 500),
+            $ownerId,
+        ]);
+        $teamId = (int)$pdo->lastInsertId();
+
+        $stmt = $pdo->prepare(
+            "INSERT INTO team_members (team_id, user_id, role, status) VALUES (?, ?, 'owner', 'active')"
+        );
+        $stmt->execute([$teamId, $ownerId]);
+        $stmt = $pdo->prepare(
+            "INSERT INTO team_members (team_id, user_id, role, status) VALUES (?, ?, 'researcher', 'active')"
+        );
+        foreach ($memberIds as $memberId) {
+            $stmt->execute([$teamId, $memberId]);
+        }
+
+        $adminId = (int)$admin['id'];
+        app_log_activity($pdo, $teamId, $adminId, 'room.created_by_admin', 'Owner user ' . $ownerId);
+        app_audit(
+            $pdo,
+            $adminId,
+            'room.created_by_admin',
+            'team',
+            $teamId,
+            json_encode(['owner_user_id' => $ownerId, 'member_user_ids' => $memberIds], JSON_THROW_ON_ERROR)
+        );
+        $pdo->commit();
+        return $teamId;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+}
+
 function app_role_values($value): array
 {
     if (is_string($value)) {

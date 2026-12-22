@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="auth-page">
   <main class="auth-card">
-    <div class="brand-mark">ANT</div>
+    <img class="auth-brand-logo" src="logo.php" alt="Ant Research Portal">
     <h1>Research Portal</h1>
     <p>Sign in with your GAPS ERP account.</p>
     <?php if ($error): ?><div class="alert error"><?= app_e($error) ?></div><?php endif; ?>

@@ -154,7 +154,7 @@ if (is_array($createdInvitation) && (int)($createdInvitation['team_id'] ?? 0) ==
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= $teamId ? app_e($team['name']) : 'Rooms' ?> | Research Portal</title><link rel="stylesheet" href="css/app.css"></head>
 <body><div class="layout">
-<aside class="sidebar"><h2>/|nt Portal</h2><a href="home.php">My rooms</a><?php if (app_user_can_create_room($user)): ?><a href="team.php?action=create">Create room</a><?php endif; ?><a href="team.php?action=join">Join by invite</a><a href="logout.php">Sign out</a></aside>
+<aside class="sidebar"><a class="sidebar-brand" href="home.php" aria-label="Research Portal home"><img src="logo.php" alt="Research Portal"></a><a href="home.php">My rooms</a><?php if (app_user_can_create_room($user)): ?><a href="team.php?action=create">Create room</a><?php endif; ?><a href="team.php?action=join">Join by invite</a><a href="logout.php">Sign out</a></aside>
 <main class="main">
 <?php if ($action === 'create'): ?>
   <?php if (!app_user_can_create_room($user)): http_response_code(403); ?><h1>Room creation unavailable</h1><p>Your GAPS ERP account can join rooms by invitation, but needs an assigned ERP role to create one.</p>

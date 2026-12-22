@@ -25,7 +25,7 @@ $papers = $stmt->fetchAll();
 <body>
 <div class="layout">
   <aside class="sidebar">
-    <h2>/|nt Portal</h2>
+    <a class="sidebar-brand" href="home.php" aria-label="Research Portal home"><img src="logo.php" alt="Research Portal"></a>
     <a href="home.php">Global dashboard</a>
     <?php if (app_user_can_create_room($user)): ?><a href="team.php?action=create">Create research room</a><?php endif; ?>
     <a href="team.php?action=join">Join team</a>

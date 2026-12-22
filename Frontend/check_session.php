@@ -1,8 +1,4 @@
 <?php
-session_start();
-$response = [
-    'login' => isset($_SESSION['login']) && isset($_SESSION['usr'])
-];
-
-echo json_encode($response);
-?>
+require_once __DIR__ . '/../app/bootstrap.php';
+header('Content-Type: application/json; charset=utf-8');
+echo json_encode(['login' => app_current_user($pdo) !== null]);

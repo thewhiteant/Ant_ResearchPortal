@@ -1,24 +1,15 @@
 <?php
-// Database configuration
-$servername = "localhost"; 
-$username = "root"; 
-$password = ""; 
-$database = "rpdatabase"; 
+declare(strict_types=1);
 
-
-
-
-
-
-try {
-    $conn = new mysqli($servername, $username, $password, $database);
-    $conn->set_charset("utf8mb4"); // Set character set if necessary
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
-
-} catch (\Throwable $th) {
-    echo "Tell Whiteant: " . $th->get_message();
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
 }
 
-?>
+$servername = getenv('LEGACY_DB_HOST') ?: 'localhost';
+$username = getenv('LEGACY_DB_USER') ?: 'root';
+$password = getenv('LEGACY_DB_PASSWORD') ?: '';
+$database = getenv('LEGACY_DB_NAME') ?: 'rpdatabase';
+
+$conn = new mysqli($servername, $username, $password, $database);
+$conn->set_charset('utf8mb4');

@@ -1,115 +1,85 @@
-
-
-
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login</title>
-    <link rel="icon" href="../Assets/icon.png" type="image/x-icon">
-    <link rel="stylesheet" href="css/login.css" />
-  </head>
-  <body>
-    <div class="bg_left BGS"></div>
-    <div class="bg_right BGS"></div>
-    <div class="bg_top BGS"></div>
-    <div class="bg_bottom BGS"></div>
-
-    <div class="dark_mode">
-      <input type="checkbox" name="checkbox" id="toggle" />
-      <label for="toggle" class="switch"></label>
-    </div>
-
-    <h1 class="heading">Research Portal</h1>
-    <form class="loginForm" id="loginForm" method = "post" action="<?php echo htmlspecialchars($_SERVER["PHP_SELF"]); ?>" onsubmit="return validateForm()">
-      <input class="inputs Username" type="text" placeholder="Username" name = "usr" id="username"autocomplete="off" />
-      <div class="pass">
-        <input
-          class="inputs pinput"
-          id="password"
-          type="password"
-          name = "pass"
-          placeholder="Password"
-        />
-        <div class="eye" id="eyeBtn" onclick="showHide()">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            height="24px"
-            viewBox="0 -960 960 960"
-            width="24px"
-            fill="#000000"
-          >
-            <path
-              d="M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-72q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm0 192q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-300Zm0 220q113 0 207.5-59.5T832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280Z"
-            />
-          </svg>
-        </div>
-      </div>
-      <input class="inputs subBtn" type="submit" />
-    </form>
-
-
 <?php
+require_once __DIR__ . '/../app/bootstrap.php';
 
-require_once 'server.php';
-
-
-session_start();
-
-if(isset($_SESSION['login']) && isset($_SESSION['usr'])){
-  header("Location: home.php");
+if (app_current_user($pdo)) {
+    app_redirect('home.php');
 }
 
-
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-
-
-    $usrname = htmlspecialchars(trim($_POST['usr']));
-    $password = htmlspecialchars(trim($_POST['pass']));
-
-    $usrname_crypto = hash("sha256", $usrname);
-    $password_crypto = hash("sha256", $password);
-    
-    $res = null;
-    $sql = 'SELECT * FROM `auth` WHERE `username` = ? AND `password` = ?';
-  
-
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, 'ss', $usrname_crypto, $password_crypto);
-    mysqli_stmt_execute($stmt);
-    $res = mysqli_stmt_get_result($stmt);
-    $row = mysqli_fetch_assoc($res);
-    if (mysqli_num_rows($res) > 0) {
-          $_SESSION['login'] = true;
-          $_SESSION['usr'] = $usrname;
-          $_SESSION['id'] = $row['uid'];
-          header("Location: home.php");
-        echo "login sucessfull";
-        } else {
-          header("Location: login.php?error=wc");
-      }
-    mysqli_stmt_close($stmt);
-  }
-
-
-if ($_SERVER["REQUEST_METHOD"] == "GET") {
-
-  $er = isset($_GET['error']);
-
-  if($er == "wc"){
-    echo ' <script> alert("Wrong Credential"); </script>';
-  }
-  
-
-  if($er == "lo"){
-    session_destroy();
-  }
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    app_verify_csrf();
+    $username = trim((string)($_POST['usr'] ?? ''));
+    $password = (string)($_POST['pass'] ?? '');
+    if ($username === '' || $password === '') {
+        $error = 'Enter your ERP username or email and password.';
+    } else {
+        try {
+            $identity = app_external_login($username, $password);
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT id, is_suspended FROM users WHERE external_id = ?');
+            $stmt->execute([$identity['external_id']]);
+            $user = $stmt->fetch();
+            if ($user) {
+                $userId = (int)$user['id'];
+                if ((int)$user['is_suspended'] === 1) {
+                    throw new RuntimeException('Your research portal access is suspended.');
+                }
+                $stmt = $pdo->prepare('UPDATE users SET display_name = ?, email = ?, erp_roles_json = ?, platform_role = ?, erp_verified = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+                $stmt->execute([
+                    app_text($identity['name'], 120),
+                    $identity['email'],
+                    json_encode($identity['erp_roles'], JSON_THROW_ON_ERROR),
+                    $identity['is_superuser'] ? 'super_admin' : 'member',
+                    $userId,
+                ]);
+            } else {
+                $stmt = $pdo->prepare('INSERT INTO users (external_id, display_name, email, platform_role, erp_roles_json, erp_verified) VALUES (?, ?, ?, ?, ?, 1)');
+                $stmt->execute([
+                    $identity['external_id'],
+                    app_text($identity['name'], 120),
+                    $identity['email'],
+                    $identity['is_superuser'] ? 'super_admin' : 'member',
+                    json_encode($identity['erp_roles'], JSON_THROW_ON_ERROR),
+                ]);
+                $userId = (int)$pdo->lastInsertId();
+            }
+            $pdo->commit();
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = $userId;
+            $_SESSION['erp_external_id'] = $identity['external_id'];
+            app_audit($pdo, $userId, 'authentication.login.success');
+            app_redirect('home.php');
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $error = $e->getMessage();
+        }
+    }
 }
-
 ?>
-
-    <script src="js/login.js"></script>
-   
-  </body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Research Portal</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="brand-mark">ANT</div>
+    <h1>Research Portal</h1>
+    <p>Sign in with your GAPS ERP account.</p>
+    <?php if ($error): ?><div class="alert error"><?= app_e($error) ?></div><?php endif; ?>
+    <form method="post" class="stack-form">
+      <?= app_csrf_field() ?>
+      <label>ERP username or email
+        <input name="usr" autocomplete="username" required value="<?= app_e((string)($_POST['usr'] ?? '')) ?>">
+      </label>
+      <label>ERP password
+        <input name="pass" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="button primary" type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
 </html>

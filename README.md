@@ -1,126 +1,59 @@
 # Ant Research Portal
 
-Ant Research Portal is a personal, web-based research document management portal built with PHP, MySQL, CSS, and JavaScript. It provides a simple interface for uploading PDF papers, searching research documents, managing personal notes, and organizing work within a local XAMPP environment.
+An ERP-authenticated research workspace for private team rooms, paper libraries, topic tags, and personal PDF annotations.
 
-## Features
+## What it does
 
-- User login with session-based authentication
-- Upload, edit, and delete PDF research papers
-- Search documents by title, description, or author
-- Add and delete personal notes
-- View and manage uploaded research files
-- Responsive interface with dark-mode support
-- Automatic redirection to the portal entry screen
+- Authenticates through the GAPS ERP login API; ERP passwords are never stored locally.
+- Allows users with an assigned ERP role to create private research rooms. Role-less ERP users can join rooms only through a room invitation.
+- Restricts room discovery, paper search, PDF streaming, and downloads to active room members.
+- Lets room owners and admins create one-time invitation codes, optionally bound to an ERP email.
+- Organizes papers by room topic and tags, with room-scoped search for titles, abstracts, authors, keywords, journals, and tags.
+- Provides a PDF reader with page navigation, zoom, text search, private notes, area highlights, and export of a marked-up copy.
+- Keeps source PDFs unchanged. Notes and highlights are private to the user who created them.
+- Supports an ERP superuser-only platform overview.
 
-## Technology Stack
+## Technology
 
-- **Backend:** PHP
-- **Database:** MySQL / MariaDB
-- **Frontend:** HTML, CSS, JavaScript
-- **Local server:** XAMPP (Apache + MariaDB)
-- **Document format:** PDF
+- PHP 8.1+
+- SQLite through PDO (`pdo_sqlite`)
+- PHP cURL and Fileinfo extensions
+- HTML, CSS, and JavaScript
+- Apache/XAMPP or another PHP web server
 
-## Project Structure
+## Setup
 
-```text
-Ant_ResearchPortal/
-├── AI UPdated/       # Alternative interface styles and files
-├── Assets/           # Logos, icons, and document preview images
-├── Backend/          # Uploaded documents (created or used at runtime)
-├── Frontend/
-│   ├── css/          # Stylesheets
-│   ├── js/           # JavaScript behavior
-│   ├── Main.php      # Portal introduction screen
-│   ├── login.php     # Login page
-│   ├── home.php      # Main research dashboard
-│   ├── upload.php    # Upload and edit papers
-│   └── server.php    # Database connection
-├── databse.sql       # MySQL database schema
-├── helper.php        # Authentication request handler
-└── index.php         # Redirect to the portal entry screen
+1. Configure the web server document root to the repository's `Frontend/` directory. Keep `app/`, `data/`, `storage/`, and `Backend/` outside the served document root.
+2. Enable `pdo_sqlite`, `curl`, and `fileinfo` in PHP.
+3. Start the web server and visit the site root. For local PHP development, run `php -S 127.0.0.1:8000 -t Frontend` from the repository root.
+4. Sign in with a GAPS ERP account.
+
+The SQLite database is initialized at `data/research_portal.sqlite`. Uploaded PDFs are stored under `storage/research/`. These directories are private application data and must remain outside the served document root; the included `.htaccess` files provide additional protection when using Apache. Do not run the built-in PHP server with the repository root as its document root, and configure equivalent deny rules if your deployment server serves the repository root. Ensure the web-server account can write to the private directories and use HTTPS in production.
+
+The ERP login endpoint is `https://erp.gapsit.bd/api/auth/login`. The integration reads the stable identity and the `role`/`roles` values from the response, its `user` object, or the access-token claims. Any non-empty ERP role permits room creation; ordinary role names do not grant platform-admin access. Only an explicit ERP `is_superuser` claim or a `superuser`/`super_admin` role grants the platform overview. Confirm the ERP response shape against the deployed API before production; the project owner may provide its exact role-claim structure later.
+
+The reader loads pinned PDF.js and pdf-lib browser packages from jsDelivr. The reader offers a protected source-PDF download if the reader library cannot load; annotated export requires the CDN to be reachable.
+
+## Room and annotation behavior
+
+- Every new room is private. Membership is granted by a valid invitation only.
+- Invitation codes are one-use, expire after seven days, and may be restricted to a specific ERP email.
+- Room members can upload papers, create room tags, and annotate papers. Team role checks still govern topic and invitation management.
+- Each user sees and edits only their own annotations. Exported copies include visible highlights/note markers and an embedded JSON file containing that user's notes.
+
+## Existing MySQL installation
+
+`databse.sql` and the original MySQL handlers are legacy inputs, not used by the new application. The CLI-only `app/migrate_legacy.php` can copy legacy users, metadata, and PDFs into SQLite when `LEGACY_DB_HOST`, `LEGACY_DB_USER`, `LEGACY_DB_PASSWORD`, and `LEGACY_DB_NAME` are set.
+
+Legacy users are deliberately marked unverified and cannot sign in with a local password. Their stable GAPS ERP identity mapping is not available in the old database, so do not treat a migration as production-ready until those users are explicitly mapped to their ERP identities and room membership is reviewed.
+
+## Validation
+
+Run:
+
+```powershell
+php tests/tenant_isolation_test.php
+php tests/erp_identity_test.php
 ```
 
-## Requirements
-
-- XAMPP or another Apache/PHP/MySQL environment
-- PHP 7.4 or newer
-- MySQL or MariaDB
-- A modern web browser
-
-## Installation
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/thewhiteant/Ant_ResearchPortal.git
-   ```
-
-2. Move the project folder into XAMPP's `htdocs` directory:
-
-   ```text
-   C:\xampp\htdocs\Ant_ResearchPortal
-   ```
-
-3. Start **Apache** and **MySQL** from the XAMPP Control Panel.
-
-4. Create a database named `rpdatabase`:
-
-   ```sql
-   CREATE DATABASE rpdatabase;
-   ```
-
-5. Import `databse.sql` using phpMyAdmin or the MySQL command line:
-
-   ```bash
-   mysql -u root rpdatabase < databse.sql
-   ```
-
-   The included SQL file creates the `auth`, `documets`, and `notes` tables.
-
-6. Confirm that `Frontend/server.php` matches your local database settings:
-
-   ```php
-   $servername = "localhost";
-   $username = "root";
-   $password = "";
-   $database = "rpdatabase";
-   ```
-
-7. Open the application in a browser:
-
-   ```text
-   http://localhost/Ant_ResearchPortal/
-   ```
-
-## Usage
-
-1. Open the login page through the portal entry screen.
-2. Sign in with a valid account from the `auth` table.
-3. Upload a PDF and add a title and description.
-4. Search the dashboard to find documents.
-5. Edit or delete papers that belong to the logged-in user.
-6. Use the notes panel to add or remove notes.
-
-> The repository includes a sample `AdminUser` account in `databse.sql`. Change or remove test credentials before exposing the application outside a local development environment.
-
-## Database Overview
-
-| Table | Purpose |
-|---|---|
-| `auth` | Stores users and account information |
-| `documets` | Stores research paper metadata |
-| `notes` | Stores notes associated with users |
-
-## Security Notes
-
-This project is intended as a learning/local personal portal. Before production use, the authentication and file-management implementation should be hardened by:
-
-- Replacing SHA-256-only password handling with PHP password hashing APIs
-- Restricting upload storage and validating file content
-- Using consistent prepared statements for all database operations
-- Adding CSRF protection and stronger session controls
-- Restricting access to all user-specific actions
-
-## Author
-
-Created by [thewhiteant](https://github.com/thewhiteant).
+These checks cover cross-room isolation, immediate access revocation after membership removal, role-gated room creation, private annotations, and ERP identity parsing.
